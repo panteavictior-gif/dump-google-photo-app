@@ -2,32 +2,433 @@
 <html lang="ro">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>DumpGooglePhoto</title>
   <style>
+    :root {
+      --bg: #0b1120;
+      --card: #131c31;
+      --card-2: #0f172a;
+      --border: #243049;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
       margin: 0;
       min-height: 100vh;
-      display: grid;
-      place-items: center;
-      background: #0f172a;
-      color: #f8fafc;
-      font-family: system-ui, sans-serif;
-      text-align: center;
-      padding: 24px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      padding: calc(16px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));
     }
+    .app { max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+    .header {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 4px 2px;
+    }
+    h1 { margin: 0; font-size: 21px; letter-spacing: -0.02em; }
+    .subtitle { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+    .pill {
+      font-size: 12px; font-weight: 600; padding: 6px 10px; border-radius: 999px;
+      background: #1e293b; color: var(--muted); border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .pill.ok { background: rgba(34, 197, 94, 0.14); color: #86efac; border-color: rgba(34, 197, 94, 0.35); }
+    .pill.err { background: rgba(239, 68, 68, 0.14); color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); }
+
     .card {
-      background: #1e293b;
-      padding: 28px;
-      border-radius: 16px;
-      max-width: 360px;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px;
     }
+    .card-title { font-size: 14px; font-weight: 700; color: #e2e8f0; margin: 0; }
+    label.field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+    input[type="text"], input[type="password"] {
+      width: 100%; background: var(--card-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px; padding: 11px 12px;
+      font-size: 15px; outline: none;
+    }
+    input[type="text"]:focus, input[type="password"]:focus { border-color: var(--accent); }
+    .pin-row { display: flex; gap: 8px; }
+    .pin-row input { flex: 1; }
+    .check-row {
+      display: flex; align-items: center; gap: 10px; font-size: 13px; color: #cbd5e1;
+      cursor: pointer; user-select: none;
+    }
+    .check-row input { width: 17px; height: 17px; accent-color: var(--accent); }
+
+    button {
+      border: 0; border-radius: 11px; padding: 12px 14px; font-size: 14px; font-weight: 600;
+      cursor: pointer; transition: opacity 0.15s ease, transform 0.08s ease;
+    }
+    button:active { transform: scale(0.985); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent-dark)); color: #062134; }
+    .btn-secondary { background: #1e293b; color: var(--text); border: 1px solid var(--border); }
+    .btn-danger { background: rgba(239, 68, 68, 0.18); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4); }
+    .btn-small { padding: 10px 12px; font-size: 13px; }
+    .row { display: flex; gap: 8px; }
+    .row > button { flex: 1; }
+
+    .status-box {
+      font-size: 13px; padding: 10px 12px; border-radius: 10px;
+      background: var(--card-2); border: 1px solid var(--border); color: var(--muted);
+      line-height: 1.4;
+    }
+    .status-box.ok { color: #86efac; border-color: rgba(34, 197, 94, 0.35); background: rgba(34, 197, 94, 0.08); }
+    .status-box.err { color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); background: rgba(239, 68, 68, 0.08); }
+
+    .progress-wrap { display: flex; flex-direction: column; gap: 6px; }
+    .progress-track { height: 10px; border-radius: 999px; background: var(--card-2); overflow: hidden; border: 1px solid var(--border); }
+    .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--ok)); transition: width 0.2s ease; }
+    .meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); gap: 8px; }
+
+    .list { display: flex; flex-direction: column; gap: 8px; max-height: 280px; overflow-y: auto; }
+    .item {
+      display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+      border-radius: 10px; background: var(--card-2); border: 1px solid var(--border);
+    }
+    .thumb {
+      width: 40px; height: 40px; border-radius: 8px; object-fit: cover; flex-shrink: 0;
+      background: #1e293b; display: grid; place-items: center; font-size: 11px; color: var(--muted);
+    }
+    .item-info { flex: 1; min-width: 0; }
+    .item-name { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .item-size { font-size: 11px; color: var(--muted); }
+    .badge {
+      font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 999px;
+      background: #1e293b; color: var(--muted); white-space: nowrap;
+    }
+    .badge.ok { color: #86efac; background: rgba(34, 197, 94, 0.14); }
+    .badge.warn { color: #fcd34d; background: rgba(245, 158, 11, 0.14); }
+    .badge.err { color: #fca5a5; background: rgba(239, 68, 68, 0.14); }
+    .badge.run { color: #7dd3fc; background: rgba(56, 189, 248, 0.16); }
+
+    .log {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 11.5px; color: var(--muted); background: var(--card-2);
+      border: 1px solid var(--border); border-radius: 10px; padding: 10px;
+      max-height: 120px; overflow-y: auto; line-height: 1.5; white-space: pre-wrap;
+    }
+    .hint { font-size: 12px; color: var(--muted); line-height: 1.45; margin: 0; }
   </style>
 </head>
 <body>
-  <div class="card">
-    <h1>Funcționează!</h1>
-    <p>Primul meu APK s-a instalat pe telefon.</p>
+  <div class="app">
+    <div class="header">
+      <div>
+        <h1>DumpGooglePhoto</h1>
+        <p class="subtitle">Trimite poze direct pe discul D: prin Wi-Fi</p>
+      </div>
+      <div id="connPill" class="pill">Neconectat</div>
+    </div>
+
+    <div class="card">
+      <p class="card-title">1. Conexiune cu laptopul</p>
+      <label class="field">
+        Adresa afișată de server pe laptop
+        <input id="serverUrl" type="text" placeholder="ex: 192.168.1.15:8765" autocomplete="off" />
+      </label>
+      <label class="field">
+        Cod PIN (afișat în fereastra serverului)
+        <div class="pin-row">
+          <input id="pinInput" type="password" inputmode="numeric" placeholder="ex: 4829" autocomplete="off" />
+          <button id="togglePinBtn" class="btn-secondary btn-small" type="button">Arată</button>
+        </div>
+      </label>
+      <label class="check-row">
+        <input id="rememberPin" type="checkbox" />
+        Ține minte codul PIN pe acest telefon
+      </label>
+      <button id="testBtn" class="btn-secondary" type="button">Testează conexiunea</button>
+      <div id="connStatus" class="status-box">
+        Telefonul și laptopul trebuie să fie conectate la aceeași rețea Wi-Fi.
+      </div>
+    </div>
+
+    <div class="card">
+      <p class="card-title">2. Alege și trimite poze / videoclipuri</p>
+      <label class="check-row">
+        <input id="skipDup" type="checkbox" checked />
+        Sari peste fișierele deja salvate (același nume și mărime)
+      </label>
+      <input id="fileInput" type="file" accept="image/*,video/*" multiple hidden />
+      <button id="pickBtn" class="btn-secondary" type="button">Alege poze / videoclipuri</button>
+
+      <div class="meta">
+        <span id="selSummary">Niciun fișier selectat</span>
+        <span id="countsSummary"></span>
+      </div>
+
+      <div id="progressWrap" class="progress-wrap" style="display:none;">
+        <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+        <div class="meta">
+          <span id="progressText">0%</span>
+          <span id="currentFileText"></span>
+        </div>
+      </div>
+
+      <div class="row">
+        <button id="uploadBtn" class="btn-primary" type="button" disabled>Trimite pe discul D:</button>
+        <button id="stopBtn" class="btn-danger" type="button" style="display:none;">Oprește</button>
+        <button id="clearBtn" class="btn-secondary" type="button" disabled>Golește</button>
+      </div>
+
+      <div id="fileList" class="list"></div>
+    </div>
+
+    <div class="card">
+      <p class="card-title">3. Jurnal</p>
+      <div id="logBox" class="log">Pregătit. Pornește server.js pe laptop și introdu adresa + codul PIN.</div>
+      <p class="hint">
+        Notă: Aplicația trimite fișierele alese din selectorul telefonului. Pentru arhivare completă din cloud-ul Google Photos (inclusiv albume care nu sunt pe telefon), poți folosi exportul oficial Google Takeout descărcat direct pe partiția D:.
+      </p>
+    </div>
   </div>
-</body>
-</html>
+
+  <script>
+    const els = {
+      connPill: document.getElementById('connPill'),
+      serverUrl: document.getElementById('serverUrl'),
+      pinInput: document.getElementById('pinInput'),
+      togglePinBtn: document.getElementById('togglePinBtn'),
+      rememberPin: document.getElementById('rememberPin'),
+      testBtn: document.getElementById('testBtn'),
+      connStatus: document.getElementById('connStatus'),
+      skipDup: document.getElementById('skipDup'),
+      fileInput: document.getElementById('fileInput'),
+      pickBtn: document.getElementById('pickBtn'),
+      selSummary: document.getElementById('selSummary'),
+      countsSummary: document.getElementById('countsSummary'),
+      progressWrap: document.getElementById('progressWrap'),
+      progressFill: document.getElementById('progressFill'),
+      progressText: document.getElementById('progressText'),
+      currentFileText: document.getElementById('currentFileText'),
+      uploadBtn: document.getElementById('uploadBtn'),
+      stopBtn: document.getElementById('stopBtn'),
+      clearBtn: document.getElementById('clearBtn'),
+      fileList: document.getElementById('fileList'),
+      logBox: document.getElementById('logBox')
+    };
+
+    let items = [];
+    let objectUrls = [];
+    let uploading = false;
+    let cancelRequested = false;
+    let activeXhr = null;
+
+    function addLog(msg) {
+      const t = new Date().toLocaleTimeString('ro-RO', { hour12: false });
+      els.logBox.textContent = `[${t}] ${msg}\n` + els.logBox.textContent;
+    }
+
+    function formatBytes(b) {
+      if (b < 1024) return b + ' B';
+      if (b < 1024 * 1024) return (b / 1024).toFixed(1) + ' KB';
+      if (b < 1024 * 1024 * 1024) return (b / (1024 * 1024)).toFixed(1) + ' MB';
+      return (b / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
+    }
+
+    function normalizeUrl(raw) {
+      let s = String(raw || '').trim();
+      if (!s) return '';
+      if (!/^https?:\/\//i.test(s)) s = 'http://' + s;
+      s = s.replace(/\/+$/, '');
+      const u = new URL(s);
+      if (!u.port && u.protocol === 'http:') u.port = '8765';
+      return u.origin;
+    }
+
+    function savePrefs() {
+      localStorage.setItem('dgp_url', els.serverUrl.value.trim());
+      localStorage.setItem('dgp_skip', els.skipDup.checked ? '1' : '0');
+      localStorage.setItem('dgp_rem_pin', els.rememberPin.checked ? '1' : '0');
+      if (els.rememberPin.checked) {
+        localStorage.setItem('dgp_pin', els.pinInput.value.trim());
+      } else {
+        localStorage.removeItem('dgp_pin');
+      }
+    }
+
+    function loadPrefs() {
+      const savedUrl = localStorage.getItem('dgp_url');
+      if (savedUrl) els.serverUrl.value = savedUrl;
+      const savedSkip = localStorage.getItem('dgp_skip');
+      if (savedSkip !== null) els.skipDup.checked = savedSkip === '1';
+      const rem = localStorage.getItem('dgp_rem_pin') === '1';
+      els.rememberPin.checked = rem;
+      if (rem) els.pinInput.value = localStorage.getItem('dgp_pin') || '';
+    }
+
+    function setConnState(state, text) {
+      els.connPill.className = 'pill' + (state === 'ok' ? ' ok' : state === 'err' ? ' err' : '');
+      els.connPill.textContent = state === 'ok' ? 'Conectat' : state === 'err' ? 'Eroare' : 'Neconectat';
+      els.connStatus.className = 'status-box' + (state === 'ok' ? ' ok' : state === 'err' ? ' err' : '');
+      els.connStatus.textContent = text;
+    }
+
+    async function testConnection() {
+      savePrefs();
+      let baseUrl;
+      try {
+        baseUrl = normalizeUrl(els.serverUrl.value);
+      } catch {
+        setConnState('err', 'Adresa introdusă nu este validă. Exemplu: 192.168.1.15:8765');
+        return false;
+      }
+      const pin = els.pinInput.value.trim();
+      if (!baseUrl) {
+        setConnState('err', 'Introdu adresa afișată în fereastra server.js de pe laptop.');
+        return false;
+      }
+      if (!pin) {
+        setConnState('err', 'Introdu codul PIN afișat în fereastra server.js.');
+        return false;
+      }
+
+      els.testBtn.disabled = true;
+      setConnState('', 'Se verifică conexiunea...');
+      try {
+        const res = await fetch(baseUrl + '/ping', {
+          method: 'GET',
+          headers: { 'X-Pin': pin }
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401) {
+          setConnState('err', 'Cod PIN greșit. Verifică codul din fereastra serverului de pe laptop.');
+          addLog('PIN greșit.');
+          return false;
+        }
+        if (!res.ok || !data.ok) {
+          setConnState('err', data.error || 'Serverul a răspuns cu eroare (' + res.status + ').');
+          return false;
+        }
+        setConnState('ok', `Conectat! Salvează în ${data.saveDir} (${data.fileCount} fișiere existente).`);
+        addLog(`Conectat la ${baseUrl} -> ${data.saveDir}`);
+        return true;
+      } catch {
+        setConnState('err', 'Nu pot ajunge la laptop. Verifică: (1) Wi-Fi comun, (2) server.js pornit, (3) Firewall permite Node.js pe rețeaua privată.');
+        addLog('Eroare de conexiune către ' + baseUrl);
+        return false;
+      } finally {
+        els.testBtn.disabled = false;
+      }
+    }
+
+    function revokeThumbnails() {
+      for (const u of objectUrls) URL.revokeObjectURL(u);
+      objectUrls = [];
+    }
+
+    function renderList() {
+      els.fileList.innerHTML = '';
+      const totalSize = items.reduce((acc, it) => acc + (it.file.size || 0), 0);
+      els.selSummary.textContent = items.length
+        ? `${items.length} fișiere • ${formatBytes(totalSize)}`
+        : 'Niciun fișier selectat';
+
+      const okCount = items.filter(i => i.status === 'saved').length;
+      const skipCount = items.filter(i => i.status === 'skipped').length;
+      const errCount = items.filter(i => i.status === 'error').length;
+      els.countsSummary.textContent = (okCount || skipCount || errCount)
+        ? `OK:${okCount} Săr:${skipCount} Err:${errCount}`
+        : '';
+
+      els.uploadBtn.disabled = !items.length || uploading;
+      els.clearBtn.disabled = !items.length || uploading;
+      els.pickBtn.disabled = uploading;
+
+      const maxRender = Math.min(items.length, 150);
+      for (let idx = 0; idx < maxRender; idx++) {
+        const it = items[idx];
+        const row = document.createElement('div');
+        row.className = 'item';
+
+        if (it.thumbUrl) {
+          const img = document.createElement('img');
+          img.className = 'thumb';
+          img.src = it.thumbUrl;
+          img.alt = '';
+          row.appendChild(img);
+        } else {
+          const ph = document.createElement('div');
+          ph.className = 'thumb';
+          ph.textContent = it.file.type && it.file.type.startsWith('video/') ? 'VID' : 'IMG';
+          row.appendChild(ph);
+        }
+
+        const info = document.createElement('div');
+        info.className = 'item-info';
+        const nameEl = document.createElement('div');
+        nameEl.className = 'item-name';
+        nameEl.textContent = it.file.name || 'fisier';
+        const sizeEl = document.createElement('div');
+        sizeEl.className = 'item-size';
+        sizeEl.textContent = it.detail ? `${formatBytes(it.file.size)} • ${it.detail}` : formatBytes(it.file.size);
+        info.appendChild(nameEl);
+        info.appendChild(sizeEl);
+        row.appendChild(info);
+
+        const badge = document.createElement('span');
+        badge.className = 'badge';
+        if (it.status === 'saved') { badge.className += ' ok'; badge.textContent = 'Salvat'; }
+        else if (it.status === 'skipped') { badge.className += ' warn'; badge.textContent = 'Sărit'; }
+        else if (it.status === 'error') { badge.className += ' err'; badge.textContent = 'Eroare'; }
+        else if (it.status === 'stopped') { badge.className += ' warn'; badge.textContent = 'Oprit'; }
+        else if (it.status === 'uploading') { badge.className += ' run'; badge.textContent = `${it.pct || 0}%`; }
+        else { badge.textContent = 'În așteptare'; }
+        row.appendChild(badge);
+
+        it._badgeEl = badge;
+        it._sizeEl = sizeEl;
+        els.fileList.appendChild(row);
+      }
+
+      if (items.length > maxRender) {
+        const more = document.createElement('div');
+        more.className = 'hint';
+        more.textContent = `+ încă ${items.length - maxRender} fișiere în coadă (vor fi trimise toate).`;
+        els.fileList.appendChild(more);
+      }
+    }
+
+    function updateSingleItemUI(it) {
+      if (it._badgeEl) {
+        it._badgeEl.className = 'badge';
+        if (it.status === 'saved') { it._badgeEl.className += ' ok'; it._badgeEl.textContent = 'Salvat'; }
+        else if (it.status === 'skipped') { it._badgeEl.className += ' warn'; it._badgeEl.textContent = 'Sărit'; }
+        else if (it.status === 'error') { it._badgeEl.className += ' err'; it._badgeEl.textContent = 'Eroare'; }
+        else if (it.status === 'stopped') { it._badgeEl.className += ' warn'; it._badgeEl.textContent = 'Oprit'; }
+        else if (it.status === 'uploading') { it._badgeEl.className += ' run'; it._badgeEl.textContent = `${it.pct || 0}%`; }
+      }
+      if (it._sizeEl) {
+        it._sizeEl.textContent = it.detail ? `${formatBytes(it.file.size)} • ${it.detail}` : formatBytes(it.file.size);
+      }
+    }
+
+    function uploadOne(baseUrl, pin, file, skipDuplicates, onProgress) {
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        activeXhr = xhr;
+        xhr.open('POST', baseUrl + '/upload', true);
+        xhr.setRequestHeader('X-Pin', pin);
+        xhr.setRequestHeader('X-Filename', encodeURIComponent(file.name || ('poza_' + Date.now() + '.jpg')));
+        xhr.setRequestHeader('X-File-Size', String(file.size || 0));
+        xhr.setRequestHeader('X-Last-Modified', String(file.lastModified || Date.now()));
+        xhr.setRequestHeader('X-Skip-Duplicates', skipDuplicates ? '1' : '0');
+        xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable && onProgress) {
+            onProgress(Math.round((ev.loaded / ev.total) * 100));
+          }
+        };
+        xhr.onload = () => {
+          activeXhr = null;
+          let data = {};
+          try { data = JSON.parse(xhr.responseText ||
