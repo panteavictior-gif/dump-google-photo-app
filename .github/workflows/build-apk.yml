@@ -29,6 +29,15 @@ jobs:
       - name: Creeaza si sincronizeaza proiectul Android
         run: |
           npx cap add android
+          node <<'EOF'
+          const fs = require('fs');
+          const p = 'android/app/src/main/AndroidManifest.xml';
+          let s = fs.readFileSync(p, 'utf8');
+          if (!s.includes('usesCleartextTraffic')) {
+            s = s.replace(/<application\b/, '<application android:usesCleartextTraffic="true"');
+            fs.writeFileSync(p, s, 'utf8');
+          }
+          EOF
           npx cap sync android
 
       - name: Compileaza APK (debug)
