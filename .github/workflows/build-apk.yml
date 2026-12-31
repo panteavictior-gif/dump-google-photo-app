@@ -35,8 +35,11 @@ jobs:
           let s = fs.readFileSync(p, 'utf8');
           if (!s.includes('usesCleartextTraffic')) {
             s = s.replace(/<application\b/, '<application android:usesCleartextTraffic="true"');
-            fs.writeFileSync(p, s, 'utf8');
           }
+          if (!s.includes('android.permission.INTERNET')) {
+            s = s.replace('</manifest>', '  <uses-permission android:name="android.permission.INTERNET" />\n</manifest>');
+          }
+          fs.writeFileSync(p, s, 'utf8');
           EOF
           npx cap sync android
 
